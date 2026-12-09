@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    font-family: "Plus Jakarta Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .font-mono-tabular {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom subtle scrollbars for legal reading panes */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.14);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.25);
+}
+
+@media print {
+  aside, header, .no-print {
+    display: none !important;
+  }
+  main {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+}
+
+/* =========================================================
+ * Enterprise Legal Theme Presets (Live Preview Switcher)
+ * ========================================================= */
+.theme-root {
+  --app-canvas: #F7F8FA;
+  --app-primary: #0F172A;
+  --app-primary-hover: #1E293B;
+  --app-accent: #0F172A;
+  --app-surface: #FFFFFF;
+  --app-surface-subtle: #F8FAFC;
+  --app-border: #E2E8F0;
+  --app-tab-track: #E2E8F0;
+  background-color: var(--app-canvas);
+}
+
+.theme-root[data-theme="scheme-a"] {
+  --app-canvas: #EEF3F8;
+  --app-primary: #1D4ED8;
+  --app-primary-hover: #1E40AF;
+  --app-accent: #2563EB;
+  --app-surface: #FFFFFF;
+  --app-surface-subtle: #F1F5FA;
+  --app-border: #DCE4F0;
+  --app-tab-track: #DFE7F2;
+}
+
+.theme-root[data-theme="scheme-b"] {
+  --app-canvas: #F5F2EB;
+  --app-primary: #1C1917;
+  --app-primary-hover: #292524;
+  --app-accent: #4338CA;
+  --app-surface: #FFFEFA;
+  --app-surface-subtle: #F7F4EC;
+  --app-border: #E4DFD4;
+  --app-tab-track: #E8E3D8;
+}
+
+.theme-root[data-theme="scheme-c"] {
+  --app-canvas: #F2F5FA;
+  --app-primary: #1E3A8A;
+  --app-primary-hover: #172554;
+  --app-accent: #1E3A8A;
+  --app-surface: #FFFFFF;
+  --app-surface-subtle: #EEF2F8;
+  --app-border: #D9E2EF;
+  --app-tab-track: #E2E8F4;
+}
+
+.theme-root[data-theme]:not([data-theme="default"]) main .bg-white {
+  background-color: var(--app-surface);
+}
+
+.theme-root[data-theme]:not([data-theme="default"]) main .border-slate-200 {
+  border-color: var(--app-border);
+}
+
+.theme-root[data-theme]:not([data-theme="default"]) main thead.bg-slate-50 {
+  background-color: var(--app-surface-subtle);
+}
+
+.theme-root[data-theme]:not([data-theme="default"]) main .bg-slate-200\/70 {
+  background-color: var(--app-tab-track);
+}
+
+.theme-root[data-theme]:not([data-theme="default"]) button.bg-\[\#0F172A\],
+.theme-root[data-theme]:not([data-theme="default"]) label.bg-\[\#0F172A\] {
+  background-color: var(--app-primary) !important;
+}
+
+.theme-root[data-theme]:not([data-theme="default"]) button.bg-\[\#0F172A\]:hover,
+.theme-root[data-theme]:not([data-theme="default"]) label.bg-\[\#0F172A\]:hover {
+  background-color: var(--app-primary-hover) !important;
+}
+
+.theme-root[data-theme]:not([data-theme="default"]) main button.bg-slate-900,
+.theme-root[data-theme]:not([data-theme="default"]) main label.bg-slate-900 {
+  background-color: var(--app-primary) !important;
+  border-color: var(--app-primary) !important;
+}
+
+.theme-root[data-theme]:not([data-theme="default"]) main button.hover\:bg-slate-900:hover {
+  background-color: var(--app-primary) !important;
+  border-color: var(--app-primary) !important;
+  color: #FFFFFF !important;
+}
+
+/* Scheme B: AI accent buttons/tabs inside Workbench detail & Rules filter pills */
+.theme-root[data-theme="scheme-b"] main button.bg-slate-900 {
+  background-color: var(--app-accent) !important;
+  border-color: var(--app-accent) !important;
+}
+

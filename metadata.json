@@ -1,0 +1,6 @@
+{
+  "name": "契约明鉴 · 法务合同 AI 辅助审核工作台",
+  "description": "面向企业法务的模块化合同 AI 辅助初审与人工复核工作台，支持全局上下文锁定、章节顺读与跨条款关联校验、原文同屏红线修订及规则库闭环沉淀。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public non-PII user profile and RBAC role assignment for the contract review workbench.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "role": { "type": "string", "enum": ["initiator", "legal_reviewer", "legal_lead", "admin"] },
+        "requestedRole": { "type": "string", "enum": ["initiator", "legal_reviewer", "legal_lead", "admin"] },
+        "status": { "type": "string", "enum": ["active", "pending_upgrade", "disabled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "department", "role", "requestedRole", "status", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "PII-isolated private user metadata (email) accessible only to the owner or system admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "ContractRecord": {
+      "title": "ContractRecord",
+      "description": "Contract review task header and lifecycle status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contractNo": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "counterparty": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["采购类", "销售类", "服务类", "保密协议", "数据合规"] },
+        "pages": { "type": "number" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submitterName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["待人工复核", "审查中", "待终审放行", "已完成", "需业务补充"] },
+        "aiDurationMin": { "type": "number" },
+        "finalDecision": { "type": "string", "maxLength": 64 },
+        "finalApprovedBy": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "contractNo", "title", "counterparty", "category", "pages", "ownerId", "submitterName", "department", "status", "aiDurationMin", "createdAt", "updatedAt"]
+    },
+    "FindingDisposition": {
+      "title": "FindingDisposition",
+      "description": "Legal reviewer disposition state for a specific finding under a contract.",
+      "type": "object",
+      "properties": {
+        "contractId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "findingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "disposition": { "type": "string", "enum": ["待处置", "已采纳", "调整后采纳", "不采纳"] },
+        "editedSuggestion": { "type": "string", "maxLength": 1000 },
+        "rejectionReason": { "type": "string", "maxLength": 200 },
+        "reviewerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reviewerName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["contractId", "findingId", "disposition", "reviewerUid", "reviewerName", "createdAt", "updatedAt"]
+    },
+    "RuleRecord": {
+      "title": "RuleRecord",
+      "description": "Enterprise contract review rule managed by legal lead.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["采购类", "销售类", "服务类", "保密协议", "数据合规"] },
+        "riskTag": {
+          "type": "string",
+          "enum": [
+            "合同效力", "格式条款", "主体授权", "关联交易", "合规审查",
+            "价款与支付", "交付与验收", "违约责任", "解除与终止", "担保与增信",
+            "争议解决", "知识产权与保密", "定义与附件", "文本一致性", "文字与格式"
+          ]
+        },
+        "severity": { "type": "string", "enum": ["高风险", "中风险", "低风险"] },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "enabled": { "type": "boolean" },
+        "basis": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "standardText": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "skillModule": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "severity", "version", "enabled", "basis", "standardText", "skillModule", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "CandidateRuleRecord": {
+      "title": "CandidateRuleRecord",
+      "description": "Candidate rule clustered from legal reviewer rejections.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["采购类", "销售类", "服务类", "保密协议", "数据合规"] },
+        "sourceCount": { "type": "number" },
+        "sampleReason": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "suggestedRule": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "status": { "type": "string", "enum": ["待确认", "已入库", "已忽略"] },
+        "submittedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "sourceCount", "sampleReason", "suggestedRule", "status", "submittedBy", "createdAt", "updatedAt"]
+    },
+    "SkillConfigRecord": {
+      "title": "SkillConfigRecord",
+      "description": "Modular Skill toggle configuration managed by IT admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "enabled": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "enabled", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "AuditLogRecord": {
+      "title": "AuditLogRecord",
+      "description": "Immutable compliance audit log entry for RBAC and contract review actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "actorRole": { "type": "string", "enum": ["initiator", "legal_reviewer", "legal_lead", "admin"] },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "targetType": { "type": "string", "enum": ["user", "contract", "rule", "skill"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorName", "actorRole", "action", "targetType", "targetId", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and RBAC role assignment."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "PII-isolated private user info (email)."
+    },
+    "/contracts/{contractId}": {
+      "schema": { "$ref": "#/entities/ContractRecord" },
+      "description": "Contract review tasks with ownerId and lifecycle status."
+    },
+    "/contracts/{contractId}/dispositions/{findingId}": {
+      "schema": { "$ref": "#/entities/FindingDisposition" },
+      "description": "Reviewer dispositions for findings inside a contract."
+    },
+    "/rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/RuleRecord" },
+      "description": "Enterprise review rules."
+    },
+    "/candidate_rules/{candidateId}": {
+      "schema": { "$ref": "#/entities/CandidateRuleRecord" },
+      "description": "Candidate rules generated from reviewer rejections."
+    },
+    "/skills/{skillId}": {
+      "schema": { "$ref": "#/entities/SkillConfigRecord" },
+      "description": "Modular Skill runtime enablement configuration."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogRecord" },
+      "description": "Immutable RBAC and review audit log."
+    }
+  }
+}

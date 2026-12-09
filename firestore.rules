@@ -1,0 +1,413 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Hardened Global Primitives
+    // ------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token.email == 'minwenfeng88@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isSignedIn() && userDocExists() && userRole() == 'admin');
+    }
+
+    function isLegalLead() {
+      return isBootstrappedAdmin() || (isSignedIn() && userDocExists() && userRole() == 'legal_lead');
+    }
+
+    function isLegalReviewer() {
+      return isBootstrappedAdmin() || (isSignedIn() && userDocExists() && (userRole() == 'legal_reviewer' || userRole() == 'legal_lead'));
+    }
+
+    function isValidRole(val) {
+      return val is string && val in ['initiator', 'legal_reviewer', 'legal_lead', 'admin'];
+    }
+
+    function isValidCategory(val) {
+      return val is string && val in ['采购类', '销售类', '服务类', '保密协议', '数据合规'];
+    }
+
+    function isValidSeverity(val) {
+      return val is string && val in ['高风险', '中风险', '低风险'];
+    }
+
+    function isValidRiskTag(val) {
+      return val is string && val in [
+        '合同效力', '格式条款', '主体授权', '关联交易', '合规审查',
+        '价款与支付', '交付与验收', '违约责任', '解除与终止', '担保与增信',
+        '争议解决', '知识产权与保密', '定义与附件', '文本一致性', '文字与格式'
+      ];
+    }
+
+    function isValidContractStatus(val) {
+      return val is string && val in ['待人工复核', '审查中', '待终审放行', '已完成', '需业务补充'];
+    }
+
+    function isValidDisposition(val) {
+      return val is string && val in ['待处置', '已采纳', '调整后采纳', '不采纳'];
+    }
+
+    // ------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // ------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'department', 'role', 'requestedRole', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'department', 'role', 'requestedRole', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 64
+        && isValidRole(data.role)
+        && isValidRole(data.requestedRole)
+        && data.status is string && data.status in ['active', 'pending_upgrade', 'disabled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContract(data) {
+      return data.keys().hasAll(['id', 'contractNo', 'title', 'counterparty', 'category', 'pages', 'ownerId', 'submitterName', 'department', 'status', 'aiDurationMin', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'contractNo', 'title', 'counterparty', 'category', 'pages', 'ownerId', 'submitterName', 'department', 'status', 'aiDurationMin', 'finalDecision', 'finalApprovedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.contractNo is string && data.contractNo.size() >= 2 && data.contractNo.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.counterparty is string && data.counterparty.size() >= 1 && data.counterparty.size() <= 120
+        && isValidCategory(data.category)
+        && data.pages is number && data.pages >= 1 && data.pages <= 2000
+        && isValidId(data.ownerId)
+        && data.submitterName is string && data.submitterName.size() >= 1 && data.submitterName.size() <= 64
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 64
+        && isValidContractStatus(data.status)
+        && data.aiDurationMin is number && data.aiDurationMin >= 0 && data.aiDurationMin <= 500
+        && (!('finalDecision' in data) || (data.finalDecision is string && data.finalDecision.size() <= 64))
+        && (!('finalApprovedBy' in data) || (data.finalApprovedBy is string && data.finalApprovedBy.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDispositionRecord(data) {
+      return data.keys().hasAll(['contractId', 'findingId', 'disposition', 'reviewerUid', 'reviewerName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['contractId', 'findingId', 'disposition', 'editedSuggestion', 'rejectionReason', 'reviewerUid', 'reviewerName', 'createdAt', 'updatedAt'])
+        && isValidId(data.contractId)
+        && isValidId(data.findingId)
+        && isValidDisposition(data.disposition)
+        && (!('editedSuggestion' in data) || (data.editedSuggestion is string && data.editedSuggestion.size() <= 1000))
+        && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 200))
+        && isValidId(data.reviewerUid)
+        && data.reviewerName is string && data.reviewerName.size() >= 1 && data.reviewerName.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRule(data) {
+      return data.keys().hasAll(['id', 'name', 'category', 'severity', 'version', 'enabled', 'basis', 'standardText', 'skillModule', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'category', 'riskTag', 'severity', 'hitCount30d', 'acceptRate', 'version', 'enabled', 'basis', 'standardText', 'skillModule', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidCategory(data.category)
+        && (!('riskTag' in data) || isValidRiskTag(data.riskTag))
+        && isValidSeverity(data.severity)
+        && (!('hitCount30d' in data) || data.hitCount30d is number)
+        && (!('acceptRate' in data) || data.acceptRate is number)
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 32
+        && data.enabled is bool
+        && data.basis is string && data.basis.size() >= 1 && data.basis.size() <= 200
+        && data.standardText is string && data.standardText.size() >= 1 && data.standardText.size() <= 600
+        && data.skillModule is string && data.skillModule.size() >= 1 && data.skillModule.size() <= 64
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCandidateRule(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'sourceCount', 'sampleReason', 'suggestedRule', 'status', 'submittedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'category', 'sourceCount', 'sampleReason', 'suggestedRule', 'status', 'submittedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isValidCategory(data.category)
+        && data.sourceCount is number && data.sourceCount >= 1 && data.sourceCount <= 10000
+        && data.sampleReason is string && data.sampleReason.size() >= 1 && data.sampleReason.size() <= 400
+        && data.suggestedRule is string && data.suggestedRule.size() >= 1 && data.suggestedRule.size() <= 600
+        && data.status is string && data.status in ['待确认', '已入库', '已忽略']
+        && isValidId(data.submittedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSkillConfig(data) {
+      return data.keys().hasAll(['id', 'name', 'enabled', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'enabled', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.enabled is bool
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorName', 'actorRole', 'action', 'targetType', 'targetId', 'detail', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorName', 'actorRole', 'action', 'targetType', 'targetId', 'detail', 'createdAt'])
+        && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 64
+        && isValidRole(data.actorRole)
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 120
+        && data.targetType is string && data.targetType in ['user', 'contract', 'rule', 'skill']
+        && isValidId(data.targetId)
+        && data.detail is string && data.detail.size() >= 1 && data.detail.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Collection Rules
+    // ------------------------------------------------------------------
+
+    // 1. User Profiles (non-PII) & PII Private Subcollection
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      // Prevent self-escalation on registration: non-bootstrapped-admin must start as 'initiator'
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isBootstrappedAdmin() || incoming().role == 'initiator');
+
+      // Tiered updates: Owner can update displayName/department/requestedRole; Admin can assign role/status
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().status != 'disabled' && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'requestedRole', 'status', 'updatedAt']))
+        );
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    // 2. Contracts & Finding Dispositions
+    match /contracts/{contractId} {
+      allow get: if isValidId(contractId) && isSignedIn() && (existing().ownerId == request.auth.uid || isLegalReviewer() || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isLegalReviewer() || isAdmin());
+
+      allow create: if isValidId(contractId)
+        && isSignedIn()
+        && isValidContract(incoming())
+        && incoming().id == contractId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().status in ['待人工复核', '审查中'];
+
+      allow update: if isValidId(contractId)
+        && isSignedIn()
+        && isValidContract(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Legal Lead or Admin can execute final approval / terminal sign-off
+          (isLegalLead() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'finalDecision', 'finalApprovedBy', 'updatedAt'])) ||
+          // Legal Reviewer can move status before terminal completion
+          (isLegalReviewer() && existing().status != '已完成' && incoming().status != '已完成' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          // Owner can supplement info while not completed
+          (existing().ownerId == request.auth.uid && existing().status != '已完成' && incoming().status != '已完成' && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'counterparty', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(contractId) && isAdmin();
+
+      // Master Gate: Finding dispositions inherit contract status & require legal reviewer/lead
+      match /dispositions/{findingId} {
+        allow get, list: if isValidId(contractId) && isValidId(findingId) && isSignedIn() && (
+          get(/databases/$(database)/documents/contracts/$(contractId)).data.ownerId == request.auth.uid ||
+          isLegalReviewer() ||
+          isAdmin()
+        );
+
+        allow create: if isValidId(contractId) && isValidId(findingId)
+          && isLegalReviewer()
+          && exists(/databases/$(database)/documents/contracts/$(contractId))
+          && get(/databases/$(database)/documents/contracts/$(contractId)).data.status != '已完成'
+          && isValidDispositionRecord(incoming())
+          && incoming().contractId == contractId
+          && incoming().findingId == findingId
+          && incoming().reviewerUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(contractId) && isValidId(findingId)
+          && isLegalReviewer()
+          && get(/databases/$(database)/documents/contracts/$(contractId)).data.status != '已完成'
+          && isValidDispositionRecord(incoming())
+          && incoming().contractId == existing().contractId
+          && incoming().findingId == existing().findingId
+          && incoming().reviewerUid == request.auth.uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['disposition', 'editedSuggestion', 'rejectionReason', 'reviewerUid', 'reviewerName', 'updatedAt']);
+
+        allow delete: if false;
+      }
+    }
+
+    // 3. Enterprise Rules (Readable by signed-in users, manageable only by Legal Lead / Admin)
+    match /rules/{ruleId} {
+      allow get: if isValidId(ruleId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(ruleId)
+        && isLegalLead()
+        && isValidRule(incoming())
+        && incoming().id == ruleId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(ruleId)
+        && isLegalLead()
+        && isValidRule(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'riskTag', 'severity', 'version', 'enabled', 'basis', 'standardText', 'skillModule', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isValidId(ruleId) && isAdmin();
+    }
+
+    // 4. Candidate Rules (Submitted by Legal Reviewer, Approved/Dismissed by Legal Lead)
+    match /candidate_rules/{candidateId} {
+      allow get: if isValidId(candidateId) && isLegalReviewer();
+      allow list: if isLegalReviewer();
+
+      allow create: if isValidId(candidateId)
+        && isLegalReviewer()
+        && isValidCandidateRule(incoming())
+        && incoming().id == candidateId
+        && incoming().submittedBy == request.auth.uid
+        && incoming().status == '待确认'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(candidateId)
+        && isValidCandidateRule(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isLegalLead() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          (isLegalReviewer() && existing().status == '待确认' && incoming().status == '待确认' && incoming().diff(existing()).affectedKeys().hasOnly(['sourceCount', 'sampleReason', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // 5. Modular Skills Config (Manageable strictly by IT Admin)
+    match /skills/{skillId} {
+      allow get: if isValidId(skillId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(skillId)
+        && isAdmin()
+        && isValidSkillConfig(incoming())
+        && incoming().id == skillId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(skillId)
+        && isAdmin()
+        && isValidSkillConfig(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedBy', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // 6. Immutable Compliance Audit Logs
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && (isLegalLead() || isAdmin());
+      allow list: if isLegalLead() || isAdmin();
+
+      allow create: if isValidId(logId)
+        && isSignedIn()
+        && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+  }
+}
